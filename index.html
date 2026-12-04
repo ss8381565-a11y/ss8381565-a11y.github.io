@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0720">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Clock &amp; Stopwatch</title>
+<style>
+:root{
+  --bg:#0d0720; --panel:#170c33; --line:#3b2275; --ink:#f3ecff; --dim:#9d8cc4;
+  --glow:#c77dff; --go:#1f9d55; --stop:#d63b52; --pause:#4a3a9e;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:420px;margin:0 auto;padding:20px 18px 28px;display:flex;flex-direction:column;gap:18px}
+.toggle{align-self:flex-end;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.toggle button{border:0;background:none;color:var(--dim);font:600 14px inherit;font-family:inherit;padding:7px 16px;border-radius:999px;cursor:pointer}
+.toggle button[aria-pressed="true"]{background:var(--glow);color:#1a0836}
+.clock{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 12px 16px;text-align:center}
+#time{font:700 clamp(44px,15vw,64px)/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;
+  color:var(--glow);text-shadow:0 0 18px rgba(199,125,255,.65);letter-spacing:.02em}
+#ampm{font-size:.3em;margin-left:6px;color:var(--dim);text-shadow:none}
+#date{margin-top:12px;color:var(--dim);font-size:15px}
+.sw{display:flex;flex-direction:column;align-items:center;gap:16px}
+.dial{position:relative;width:min(78vw,300px);aspect-ratio:1}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.track{fill:none;stroke:var(--line);stroke-width:8}
+#ring{fill:none;stroke:var(--glow);stroke-width:8;stroke-linecap:round;filter:drop-shadow(0 0 6px var(--glow))}
+#display{position:absolute;inset:0;display:grid;place-items:center;
+  font:700 clamp(32px,10.5vw,46px)/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+.controls button{border:1px solid transparent;border-radius:14px;padding:15px 0;font:600 16px inherit;font-family:inherit;color:#fff;cursor:pointer}
+.controls button:active{transform:scale(.97)}
+#start{background:var(--go)} #pause{background:var(--pause)} #lap{background:var(--panel);border-color:var(--line)} 
+#reset{background:var(--stop);grid-column:1/-1}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#laps{list-style:none;margin:0;padding:0;width:100%;max-height:170px;overflow-y:auto}
+#laps li{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);
+  font:15px ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}
+#laps li b{color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="toggle" role="group" aria-label="Time format">
+    <button id="f12" aria-pressed="true">12h</button>
+    <button id="f24" aria-pressed="false">24h</button>
+  </div>
+
+  <section class="clock" aria-label="Clock">
+    <div id="time" aria-live="off">--:--:--</div>
+    <div id="date"></div>
+  </section>
+
+  <section class="sw" aria-label="Stopwatch">
+    <div class="dial">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="track" cx="60" cy="60" r="54"/>
+        <circle id="ring" cx="60" cy="60" r="54" stroke-dasharray="339.29" stroke-dashoffset="339.29"/>
+      </svg>
+      <div id="display">00:00.00</div>
+    </div>
+    <div class="controls">
+      <button id="start">Start</button>
+      <button id="pause" disabled>Pause</button>
+      <button id="lap" disabled>Lap</button>
+      <button id="reset" disabled>Reset</button>
+    </div>
+    <ul id="laps" aria-label="Laps"></ul>
+  </section>
+</main>
+
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+  var pad = function(n,l){n=String(n);while(n.length<(l||2))n='0'+n;return n};
+
+  /* ---- Clock ---- */
+  var is24 = false;
+  try { is24 = localStorage.getItem('fmt') === '24'; } catch(e){}
+  function setFmt(v){
+    is24 = v;
+    $('f12').setAttribute('aria-pressed', String(!v));
+    $('f24').setAttribute('aria-pressed', String(v));
+    try { localStorage.setItem('fmt', v ? '24' : '12'); } catch(e){}
+    tick();
+  }
+  $('f12').onclick = function(){setFmt(false)};
+  $('f24').onclick = function(){setFmt(true)};
+
+  function tick(){
+    var d = new Date(), h = d.getHours(), suffix = '';
+    if(!is24){ suffix = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; }
+    $('time').innerHTML = pad(h)+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+
+      (suffix ? '<span id="ampm">'+suffix+'</span>' : '');
+    $('date').textContent = d.toLocaleDateString(undefined,
+      {weekday:'short', month:'short', day:'numeric', year:'numeric'});
+  }
+  tick(); setInterval(tick, 500);
+
+  /* ---- Stopwatch (uses real elapsed time, so it stays accurate) ---- */
+  var elapsed = 0, startedAt = 0, raf = 0, running = false, lastLap = 0, lapCount = 0;
+  var C = 339.29;
+
+  function fmt(ms){
+    var cs = Math.floor(ms/10)%100, s = Math.floor(ms/1000)%60, m = Math.floor(ms/60000);
+    return pad(m)+':'+pad(s)+'.'+pad(cs);
+  }
+  function now(){ return elapsed + (running ? performance.now()-startedAt : 0); }
+  function draw(){
+    var t = now();
+    $('display').textContent = fmt(t);
+    $('ring').style.strokeDashoffset = C - C * ((t % 60000) / 60000);
+    if(running) raf = requestAnimationFrame(draw);
+  }
+  function ui(){
+    $('start').disabled = running;
+    $('pause').disabled = !running;
+    $('lap').disabled = !running;
+    $('reset').disabled = running ? false : elapsed === 0;
+    $('start').textContent = elapsed > 0 && !running ? 'Resume' : 'Start';
+  }
+  $('start').onclick = function(){
+    if(running) return;
+    running = true; startedAt = performance.now(); draw(); ui();
+  };
+  $('pause').onclick = function(){
+    if(!running) return;
+    elapsed += performance.now()-startedAt; running = false;
+    cancelAnimationFrame(raf); draw(); ui();
+  };
+  $('lap').onclick = function(){
+    var t = now(); lapCount++;
+    var li = document.createElement('li');
+    li.innerHTML = '<span>Lap '+lapCount+'</span><b>'+fmt(t-lastLap)+'</b><span>'+fmt(t)+'</span>';
+    $('laps').insertBefore(li, $('laps').firstChild);
+    lastLap = t;
+  };
+  $('reset').onclick = function(){
+    running = false; cancelAnimationFrame(raf);
+    elapsed = 0; lastLap = 0; lapCount = 0; $('laps').innerHTML = '';
+    draw(); ui();
+  };
+  setFmt(is24); draw(); ui();
+})();
+</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
+</body>
+</html>
