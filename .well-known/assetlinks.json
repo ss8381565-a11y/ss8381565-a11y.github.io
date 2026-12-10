@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.ss8381565.neoncalculator",
+        "sha256_cert_fingerprints": ["CA:12:03:EA:6C:62:84:64:8C:55:68:79:EF:25:27:C3:17:E5:D0:19:85:9D:CC:70:56:8F:08:ED:FB:36:39:0F"]
+      }
+    }]
