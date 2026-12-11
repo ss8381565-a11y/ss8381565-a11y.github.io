@@ -1,8 +1,14 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.ss8381565.neoncalculator",
-        "sha256_cert_fingerprints": ["CA:12:03:EA:6C:62:84:64:8C:55:68:79:EF:25:27:C3:17:E5:D0:19:85:9D:CC:70:56:8F:08:ED:FB:36:39:0F"]
-      }
-    }]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ss8381565.neoncalculator",
+      "sha256_cert_fingerprints": [
+        "CA:12:03:EA:6C:62:84:64:8C:55:68:79:EF:25:27:C3:17:E5:D0:19:85:9D:CC:70:56:8F:08:ED:FB:36:39:0F",
+        "25:65:58:83:69:8F:E3:1C:A4:00:FE:5F:68:D8:A1:30:87:DD:C7:AB:A7:5D:32:A5:B6:6D:BE:A0:B8:58:14:84",
+        "5E:43:54:FC:A6:E4:CB:BE:A4:00:79:77:CB:3F:55:E4:E3:22:7F:EC:46:D8:84:1E:97:86:12:70:68:AC:96:DF"
+      ]
+    }
+  }
+]
